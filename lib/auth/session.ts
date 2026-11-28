@@ -10,12 +10,9 @@ export type SessionUser = {
   id: string
   email: string
   name: string
+  fullName: string
 }
 
-/**
- * Usuario de la sesión actual, verificado contra la firma del JWT.
- * Memoizado por request.
- */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   await connection()
   if (!isSupabaseConfigured) return null
@@ -39,5 +36,6 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     id: claims.sub,
     email,
     name: name ? name[0]!.toUpperCase() + name.slice(1) : "",
+    fullName: fullName.trim(),
   }
 })

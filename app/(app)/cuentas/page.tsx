@@ -6,13 +6,15 @@ import {
   NewAccountButton,
   type AccountItem,
 } from "@/components/finance/accounts-view"
-import { getAccounts } from "@/lib/data/finance"
+import { getAccounts, processRecurring } from "@/lib/data/finance"
 import { formatPEN } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Cuentas" }
 
 export default async function AccountsPage() {
+  await processRecurring()
+
   const rows = await getAccounts()
   const accounts: AccountItem[] = rows.map((r) => ({
     account_id: r.account_id,
@@ -20,6 +22,7 @@ export default async function AccountsPage() {
     type: r.type,
     initial_balance: Number(r.initial_balance),
     balance: Number(r.balance),
+    scheduled: Number(r.scheduled_net ?? 0),
     archived: r.archived,
   }))
 

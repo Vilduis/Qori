@@ -3,6 +3,7 @@ import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
@@ -14,7 +15,8 @@ const fontMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: "Qori", template: "%s · Qori" },
-  description: "Tus finanzas personales: cuentas, gastos, presupuestos y ahorro.",
+  description:
+    "Tus finanzas personales: cuentas, gastos, presupuestos y ahorro.",
 }
 
 export const viewport: Viewport = {
@@ -33,10 +35,17 @@ export default function RootLayout({
     <html
       lang="es-PE"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", inter.variable)}
+      className={cn(
+        "antialiased",
+        fontMono.variable,
+        "font-sans",
+        inter.variable
+      )}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <TooltipProvider delay={300}>{children}</TooltipProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

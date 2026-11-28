@@ -39,14 +39,15 @@ export function AccountDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{account ? "Editar cuenta" : "Nueva cuenta"}</DialogTitle>
+          <DialogTitle>
+            {account ? "Editar cuenta" : "Nueva cuenta"}
+          </DialogTitle>
           <DialogDescription>
             {account
               ? "El saldo actual se recalcula con el saldo inicial y tus movimientos."
               : "Registra dónde tienes tu dinero: efectivo, banco, tarjeta o Yape."}
           </DialogDescription>
         </DialogHeader>
-        {/* key: formulario nuevo cada vez que se abre */}
         <AccountForm
           key={account?.account_id ?? "new"}
           account={account}
@@ -108,9 +109,7 @@ function AccountForm({
         name="initial_balance"
         label="Saldo inicial"
         placeholder="0.00"
-        defaultValue={
-          account ? account.initial_balance.toFixed(2) : undefined
-        }
+        defaultValue={account ? account.initial_balance.toFixed(2) : undefined}
         hint={
           type === "credit_card"
             ? "Si ya debes algo, escríbelo en negativo, por ejemplo -350.00."

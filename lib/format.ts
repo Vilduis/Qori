@@ -11,12 +11,10 @@ const penCompact = new Intl.NumberFormat("es-PE", {
   maximumFractionDigits: 0,
 })
 
-/** S/ 1,284.50 */
 export function formatPEN(amount: number) {
   return pen.format(amount)
 }
 
-/** S/ 1,285 */
 export function formatPENRounded(amount: number) {
   return penCompact.format(amount)
 }

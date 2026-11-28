@@ -16,7 +16,9 @@ export function NewPasswordForm() {
 
   return (
     <form action={action} noValidate className="grid gap-5">
-      {state.message ? <FormAlert tone="error">{state.message}</FormAlert> : null}
+      {state.message ? (
+        <FormAlert tone="error">{state.message}</FormAlert>
+      ) : null}
 
       <PasswordField
         name="password"

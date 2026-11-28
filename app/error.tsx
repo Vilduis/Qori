@@ -25,8 +25,8 @@ export default function Error({
           Algo falló al cargar esta página
         </h1>
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
-          Tus datos están a salvo. Vuelve a intentarlo; si sigue pasando, recarga
-          la página.
+          Tus datos están a salvo. Vuelve a intentarlo; si sigue pasando,
+          recarga la página.
         </p>
         <Button
           onClick={reset}

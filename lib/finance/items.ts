@@ -6,7 +6,6 @@ import type {
   Transaction,
 } from "@/lib/data/finance"
 
-/** Opciones de los formularios de movimientos (solo cuentas activas). */
 export function transactionOptions(
   accounts: AccountWithBalance[],
   categories: Category[]
@@ -15,11 +14,12 @@ export function transactionOptions(
     accounts: accounts
       .filter((a) => !a.archived)
       .map((a) => ({ id: a.account_id, name: a.name, type: a.type })),
-    categories: categories.map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
+    categories: categories
+      .filter((c) => !c.archived)
+      .map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
   }
 }
 
-/** Une cada movimiento con los nombres de su cuenta y categoría. */
 export function toTransactionItems(
   transactions: Transaction[],
   accounts: AccountWithBalance[],

@@ -1,9 +1,8 @@
 import { z } from "zod"
 
-/**
- * Convierte lo que escribe la persona en un monto: acepta "1234.5", "1,234.50",
- * "1234,50" y "S/ 1 234.50". Devuelve NaN si no es un número.
- */
+import { CATEGORY_ICON_NAMES } from "./labels"
+import { firstMonthlyDate, nthMonthlyDate } from "./month"
+
 export function parseAmount(raw: unknown): number {
   if (typeof raw === "number") return raw
   if (typeof raw !== "string") return Number.NaN
@@ -12,12 +11,11 @@ export function parseAmount(raw: unknown): number {
   const lastComma = s.lastIndexOf(",")
   const lastDot = s.lastIndexOf(".")
   if (lastComma > -1 && lastDot > -1) {
-    // El último separador es el decimal; el otro, de miles.
-    s = lastComma > lastDot
-      ? s.replace(/\./g, "").replace(",", ".")
-      : s.replace(/,/g, "")
+    s =
+      lastComma > lastDot
+        ? s.replace(/\./g, "").replace(",", ".")
+        : s.replace(/,/g, "")
   } else if (lastComma > -1) {
-    // "1234,50" → decimal; "1,234" → miles
     s = /,\d{1,2}$/.test(s) ? s.replace(",", ".") : s.replace(/,/g, "")
   }
   if (!/^-?\d+(\.\d+)?$/.test(s)) return Number.NaN
@@ -33,7 +31,10 @@ const positiveAmount = z
   .pipe(
     z
       .number("Escribe un monto válido, por ejemplo 25.50.")
-      .refine((n) => !Number.isNaN(n), "Escribe un monto válido, por ejemplo 25.50.")
+      .refine(
+        (n) => !Number.isNaN(n),
+        "Escribe un monto válido, por ejemplo 25.50."
+      )
       .refine((n) => n > 0, "El monto debe ser mayor que cero.")
       .refine((n) => n < 10_000_000_000, "Ese monto es demasiado grande.")
   )
@@ -44,8 +45,14 @@ const anyAmount = z
   .pipe(
     z
       .number()
-      .refine((n) => !Number.isNaN(n), "Escribe un monto válido, por ejemplo 1500 o -250.50.")
-      .refine((n) => Math.abs(n) < 10_000_000_000, "Ese monto es demasiado grande.")
+      .refine(
+        (n) => !Number.isNaN(n),
+        "Escribe un monto válido, por ejemplo 1500 o -250.50."
+      )
+      .refine(
+        (n) => Math.abs(n) < 10_000_000_000,
+        "Ese monto es demasiado grande."
+      )
   )
 
 const isoDate = z
@@ -64,7 +71,10 @@ export const accountSchema = z.object({
     .trim()
     .min(1, "Ponle un nombre a la cuenta.")
     .max(60, "Usa como máximo 60 caracteres."),
-  type: z.enum(["cash", "bank", "credit_card", "wallet"], "Elige el tipo de cuenta."),
+  type: z.enum(
+    ["cash", "bank", "credit_card", "wallet"],
+    "Elige el tipo de cuenta."
+  ),
   initial_balance: anyAmount,
 })
 
@@ -111,11 +121,86 @@ export const transactionSchema = z
     note: d.note,
   }))
 
+export const categorySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Ponle un nombre a la categoría.")
+    .max(40, "Usa como máximo 40 caracteres."),
+  kind: z.enum(["income", "expense"], "Elige si es de gasto o de ingreso."),
+  icon: z.enum(CATEGORY_ICON_NAMES, "Elige un icono."),
+})
+
+export const budgetSchema = z.object({
+  category_id: uuid,
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mes no válido."),
+  amount: anyAmount.pipe(
+    z.number().refine((n) => n >= 0, "El límite no puede ser negativo.")
+  ),
+})
+
+export const RECURRING_DURATIONS = ["none", "count", "until"] as const
+export type RecurringDuration = (typeof RECURRING_DURATIONS)[number]
+
+export const MAX_PAYMENTS = 120
+
+export const recurringSchema = z
+  .object({
+    kind: z.enum(["income", "expense"], "Elige si es gasto o ingreso."),
+    amount: positiveAmount,
+    account_id: uuid,
+    category_id: z.uuid("Elige una categoría."),
+    day_of_month: z.coerce
+      .number("Elige el día del mes.")
+      .int("Elige el día del mes.")
+      .min(1, "Elige un día entre 1 y 31.")
+      .max(31, "Elige un día entre 1 y 31."),
+    starts_on: isoDate,
+    note,
+    duration: z.enum(RECURRING_DURATIONS).default("none"),
+    payments: z.string().optional(),
+    ends_on: z.string().optional(),
+  })
+  .superRefine((d, ctx) => {
+    if (d.duration === "count") {
+      const n = Number(d.payments)
+      if (!Number.isInteger(n) || n < 1 || n > MAX_PAYMENTS) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["payments"],
+          message: `Escribe cuántos pagos son, entre 1 y ${MAX_PAYMENTS}.`,
+        })
+      }
+    } else if (d.duration === "until") {
+      if (!d.ends_on || !/^\d{4}-\d{2}-\d{2}$/.test(d.ends_on)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ends_on"],
+          message: "Elige la fecha del último pago.",
+        })
+      } else if (d.ends_on < firstMonthlyDate(d.starts_on, d.day_of_month)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ends_on"],
+          message: "Debe ser igual o posterior a la fecha del primer pago.",
+        })
+      }
+    }
+  })
+  .transform(({ duration, payments, ends_on, ...d }) => ({
+    ...d,
+    ends_on:
+      duration === "count"
+        ? nthMonthlyDate(d.starts_on, d.day_of_month, Number(payments))
+        : duration === "until"
+          ? ends_on!
+          : null,
+  }))
+
 export type ActionState = {
   status: "idle" | "error" | "success"
   message?: string
   fieldErrors?: Partial<Record<string, string>>
-  /** Cambia en cada éxito para que el cliente reaccione. */
   at?: number
 }
 

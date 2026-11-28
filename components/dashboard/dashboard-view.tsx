@@ -12,6 +12,7 @@ import { MonthNav } from "@/components/app/month-nav"
 import { PageHeader, Panel } from "@/components/app/page-header"
 import { FormAlert } from "@/components/auth/form-parts"
 import { CashflowChart } from "@/components/dashboard/cashflow-chart"
+import { UpcomingPanel } from "@/components/dashboard/upcoming-panel"
 import {
   CategoryBreakdown,
   sortBudgetRows,
@@ -29,6 +30,7 @@ import type {
   Transaction,
 } from "@/lib/data/finance"
 import { toTransactionItems, transactionOptions } from "@/lib/finance/items"
+import type { UpcomingItem } from "@/lib/finance/upcoming"
 import { accountTypeLabel } from "@/lib/finance/labels"
 import { currentMonth, monthLabel, shiftMonth } from "@/lib/finance/month"
 import { formatPEN } from "@/lib/format"
@@ -55,7 +57,6 @@ function greeting() {
   return "Buenas noches"
 }
 
-/** "12 % más que en octubre" / "Igual que en octubre" */
 function comparison(now: number, before: number, prevMonth: string) {
   const name = monthLabel(prevMonth).split(" ")[0]
   if (before <= 0) return now > 0 ? `Sin datos de ${name} para comparar` : null
@@ -77,7 +78,9 @@ function Stat({
 }) {
   return (
     <div className="min-w-0 rounded-2xl bg-muted/55 px-5 py-4 dark:bg-muted/40">
-      <dt className="text-[0.8125rem] font-medium text-muted-foreground">{label}</dt>
+      <dt className="text-[0.8125rem] font-medium text-muted-foreground">
+        {label}
+      </dt>
       <dd
         className={cn(
           "mt-1.5 truncate text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] tabular-nums",
@@ -116,7 +119,11 @@ function PanelTitle({
           className="inline-flex items-center gap-1 rounded-md text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {linkLabel}
-          <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <ArrowRight
+            className="size-3.5"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
         </Link>
       ) : null}
     </div>
@@ -140,9 +147,37 @@ const steps = [
     icon: Target,
     title: "Tus presupuestos",
     text: "Un límite mensual por categoría y avisos al acercarte.",
-    href: null,
+    href: "/categorias",
   },
 ] as const
+
+function EmptyBreakdown({ monthName }: { monthName: string }) {
+  return (
+    <div>
+      <ul aria-hidden="true" className="grid gap-5">
+        {[0.72, 0.5, 0.34].map((w) => (
+          <li key={w} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+            <span className="size-9 rounded-lg bg-muted" />
+            <span className="grid content-center gap-2">
+              <span className="flex justify-between gap-3">
+                <span
+                  className="h-2.5 rounded-full bg-muted"
+                  style={{ width: `${w * 60}%` }}
+                />
+                <span className="h-2.5 w-14 rounded-full bg-muted" />
+              </span>
+              <span className="h-1.5 rounded-full bg-muted" />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-5 text-[0.9375rem] text-muted-foreground">
+        Sin gastos en {monthName}. Cuando registres uno, verás aquí en qué se va
+        tu plata y cómo vas con tus presupuestos.
+      </p>
+    </div>
+  )
+}
 
 export function DashboardView({
   userName,
@@ -153,6 +188,7 @@ export function DashboardView({
   transactions,
   cashflow,
   budgets,
+  upcoming,
 }: {
   userName?: string | null
   month: string
@@ -162,6 +198,7 @@ export function DashboardView({
   transactions: Transaction[]
   cashflow: CashflowMonth[]
   budgets: BudgetRow[]
+  upcoming: UpcomingItem[] | null
 }) {
   const prevMonth = shiftMonth(month, -1)
   const options = transactionOptions(accounts, categories)
@@ -214,7 +251,9 @@ export function DashboardView({
 
         {welcome === "contrasena" ? (
           <div className="mt-5 max-w-xl">
-            <FormAlert tone="success">Listo: tu contraseña nueva ya está activa.</FormAlert>
+            <FormAlert tone="success">
+              Listo: tu contraseña nueva ya está activa.
+            </FormAlert>
           </div>
         ) : null}
 
@@ -238,7 +277,13 @@ export function DashboardView({
           <Stat
             label="Ahorro del mes"
             value={formatPEN(now.savings)}
-            tone={now.savings < 0 ? "expense" : now.savings > 0 ? "income" : undefined}
+            tone={
+              now.savings < 0
+                ? "expense"
+                : now.savings > 0
+                  ? "income"
+                  : undefined
+            }
             note={
               savingsRate == null
                 ? now.expense > 0
@@ -261,7 +306,10 @@ export function DashboardView({
             const over = a.status === "superado"
             const Icon = over ? CircleAlert : TriangleAlert
             return (
-              <p key={a.categoryId} className="flex items-start gap-3 text-[0.9375rem]">
+              <p
+                key={a.categoryId}
+                className="flex items-start gap-3 text-[0.9375rem]"
+              >
                 <Icon
                   className={cn(
                     "mt-0.5 size-[18px] shrink-0",
@@ -284,68 +332,67 @@ export function DashboardView({
         </section>
       ) : null}
 
-      {hasHistory ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <Panel aria-labelledby="flujo">
-            <PanelTitle id="flujo" title="Flujo de caja" />
-            <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-              Ingresos frente a gastos de los últimos {CHART_MONTHS} meses
-            </p>
-            <div className="mt-5">
-              <CashflowChart data={cashflow} selected={month} />
-            </div>
-          </Panel>
-
-          <Panel aria-labelledby="por-categoria">
-            <PanelTitle
-              id="por-categoria"
-              title="Gastos por categoría"
-              href={expensesHref}
-              linkLabel="Ver gastos"
-            />
-            <div className="mt-5">
-              {categoryRows.length ? (
-                <CategoryBreakdown rows={categoryRows} />
-              ) : (
-                <p className="text-[0.9375rem] text-muted-foreground">
-                  Sin gastos en {monthName}. Cuando registres uno, verás aquí en qué se va tu plata.
-                </p>
-              )}
-            </div>
-          </Panel>
-        </div>
-      ) : (
-        <Panel aria-labelledby="empezar">
-          <h2 id="empezar" className="text-base font-semibold">
+      {hasHistory ? null : (
+        <section
+          aria-labelledby="empezar"
+          className="rounded-[28px] bg-card px-6 py-5 shadow-panel sm:px-8"
+        >
+          <h2 id="empezar" className="text-[0.9375rem] font-semibold">
             Empieza en tres pasos
           </h2>
-          <p className="mt-1 max-w-[60ch] text-[0.9375rem] text-muted-foreground">
-            Tu panel se llena a medida que registras movimientos. Con el primero ya verás tu flujo de caja.
-          </p>
-          <ol className="mt-6 grid gap-x-10 gap-y-6 border-t pt-6 sm:grid-cols-3">
-            {steps.map(({ icon: Icon, title, text, href }) => (
+          <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+            {steps.map(({ icon: Icon, title, text, href }, i) => (
               <li key={title}>
-                <span className="grid size-10 place-items-center rounded-xl bg-gold-soft text-gold-ink dark:text-gold">
-                  <Icon className="size-5" strokeWidth={1.75} />
-                </span>
-                <p className="mt-4 font-semibold">
-                  {href ? (
-                    <Link
-                      href={href}
-                      className="rounded-md underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
+                <Link
+                  href={href}
+                  className="flex h-full items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-soft text-gold-ink dark:text-gold">
+                    <Icon className="size-[18px]" strokeWidth={1.75} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[0.9375rem] font-medium">
+                      <span className="sr-only">Paso {i + 1}: </span>
                       {title}
-                    </Link>
-                  ) : (
-                    title
-                  )}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+                    </span>
+                    <span className="block text-[0.8125rem] text-muted-foreground">
+                      {text}
+                    </span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ol>
-        </Panel>
+        </section>
       )}
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Panel aria-labelledby="flujo">
+          <PanelTitle id="flujo" title="Flujo de caja" />
+          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
+            Ingresos frente a gastos de los últimos {CHART_MONTHS} meses
+          </p>
+          <div className="mt-5">
+            <CashflowChart data={cashflow} selected={month} />
+          </div>
+        </Panel>
+
+        <Panel aria-labelledby="por-categoria">
+          <PanelTitle
+            id="por-categoria"
+            title="Gastos por categoría"
+            href={expensesHref}
+            linkLabel="Ver gastos"
+          />
+          <div className="mt-5">
+            {categoryRows.length ? (
+              <CategoryBreakdown rows={categoryRows} />
+            ) : (
+              <EmptyBreakdown monthName={monthName} />
+            )}
+          </div>
+        </Panel>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel aria-labelledby="recientes">
@@ -373,58 +420,64 @@ export function DashboardView({
           </div>
         </Panel>
 
-        <Panel aria-labelledby="mis-cuentas">
-          <PanelTitle
-            id="mis-cuentas"
-            title="Cuentas"
-            href="/cuentas"
-            linkLabel="Administrar"
-          />
-          {active.length ? (
-            <ul className="mt-3 divide-y">
-              {active.map((a) => {
-                const value = Number(a.balance)
-                return (
-                  <li key={a.account_id}>
-                    <Link
-                      href={`/movimientos?cuenta=${a.account_id}`}
-                      className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <AccountIcon type={a.type} className="size-9 rounded-lg" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[0.9375rem] font-medium">
-                          {a.name}
-                        </span>
-                        <span className="block text-[0.8125rem] text-muted-foreground">
-                          {accountTypeLabel(a.type)}
-                        </span>
-                      </span>
-                      <span
-                        className={cn(
-                          "shrink-0 text-[0.9375rem] font-semibold tabular-nums",
-                          value < 0 && "text-expense"
-                        )}
+        <div className="grid min-w-0 content-start gap-3">
+          {upcoming ? <UpcomingPanel items={upcoming} /> : null}
+          <Panel aria-labelledby="mis-cuentas">
+            <PanelTitle
+              id="mis-cuentas"
+              title="Cuentas"
+              href="/cuentas"
+              linkLabel="Administrar"
+            />
+            {active.length ? (
+              <ul className="mt-3 divide-y">
+                {active.map((a) => {
+                  const value = Number(a.balance)
+                  return (
+                    <li key={a.account_id}>
+                      <Link
+                        href={`/movimientos?cuenta=${a.account_id}`}
+                        className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
-                        {formatPEN(value)}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="mt-3 text-[0.9375rem] text-muted-foreground">
-              Aún no tienes cuentas activas.{" "}
-              <Link
-                href="/cuentas"
-                className="font-medium text-foreground underline underline-offset-4"
-              >
-                Crea la primera
-              </Link>
-              .
-            </p>
-          )}
-        </Panel>
+                        <AccountIcon
+                          type={a.type}
+                          className="size-9 rounded-lg"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[0.9375rem] font-medium">
+                            {a.name}
+                          </span>
+                          <span className="block text-[0.8125rem] text-muted-foreground">
+                            {accountTypeLabel(a.type)}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 text-[0.9375rem] font-semibold tabular-nums",
+                            value < 0 && "text-expense"
+                          )}
+                        >
+                          {formatPEN(value)}
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="mt-3 text-[0.9375rem] text-muted-foreground">
+                Aún no tienes cuentas activas.{" "}
+                <Link
+                  href="/cuentas"
+                  className="font-medium text-foreground underline underline-offset-4"
+                >
+                  Crea la primera
+                </Link>
+                .
+              </p>
+            )}
+          </Panel>
+        </div>
       </div>
     </div>
   )

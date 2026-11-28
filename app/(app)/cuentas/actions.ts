@@ -48,14 +48,17 @@ export async function saveAccount(
     console.error("[qori] saveAccount:", error.message)
     return {
       status: "error",
-      message: "No pudimos guardar la cuenta. Inténtalo de nuevo en un momento.",
+      message:
+        "No pudimos guardar la cuenta. Inténtalo de nuevo en un momento.",
     }
   }
 
   revalidate()
   return {
     status: "success",
-    message: id ? "Cuenta actualizada." : `Cuenta “${parsed.data.name}” creada.`,
+    message: id
+      ? "Cuenta actualizada."
+      : `Cuenta “${parsed.data.name}” creada.`,
     at: Date.now(),
   }
 }

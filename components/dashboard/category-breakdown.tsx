@@ -1,18 +1,22 @@
 import { CircleAlert, TriangleAlert } from "lucide-react"
 
+import { BudgetBar } from "@/components/finance/budget-bar"
 import { CategoryIcon } from "@/components/finance/category-icon"
 import type { BudgetRow } from "@/lib/data/finance"
 import { formatPEN } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 const percent = new Intl.NumberFormat("es-PE", {
   style: "percent",
   maximumFractionDigits: 0,
 })
 
-const statusOrder = { superado: 0, cerca: 1, ok: 2, sin_presupuesto: 3 } as const
+const statusOrder = {
+  superado: 0,
+  cerca: 1,
+  ok: 2,
+  sin_presupuesto: 3,
+} as const
 
-/** Categorías con gasto o presupuesto: primero las que piden atención. */
 export function sortBudgetRows(rows: BudgetRow[]) {
   return rows
     .filter((r) => r.spent > 0 || r.budget != null)
@@ -33,7 +37,11 @@ function StatusTag({ status }: { status: BudgetRow["status"] }) {
   if (status === "cerca")
     return (
       <span className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-warning-text">
-        <TriangleAlert className="size-3.5" strokeWidth={2} aria-hidden="true" />
+        <TriangleAlert
+          className="size-3.5"
+          strokeWidth={2}
+          aria-hidden="true"
+        />
         Cerca del límite
       </span>
     )
@@ -61,38 +69,30 @@ export function CategoryBreakdown({
             ? r.spent / maxSpent
             : 0
         return (
-          <li key={r.categoryId} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-            <CategoryIcon icon={r.icon} kind="expense" className="size-9 rounded-lg" />
+          <li
+            key={r.categoryId}
+            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3"
+          >
+            <CategoryIcon
+              icon={r.icon}
+              kind="expense"
+              className="size-9 rounded-lg"
+            />
             <div className="min-w-0">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="truncate text-[0.9375rem] font-medium">{r.name}</p>
+                <p className="truncate text-[0.9375rem] font-medium">
+                  {r.name}
+                </p>
                 <p className="shrink-0 text-[0.9375rem] font-semibold tabular-nums">
                   {formatPEN(r.spent)}
                 </p>
               </div>
-              <div
-                className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-                role={hasBudget ? "progressbar" : undefined}
-                aria-label={hasBudget ? `Presupuesto de ${r.name}` : undefined}
-                aria-valuemin={hasBudget ? 0 : undefined}
-                aria-valuemax={hasBudget ? 100 : undefined}
-                aria-valuenow={
-                  hasBudget ? Math.round((r.ratio ?? 0) * 100) : undefined
-                }
-                aria-hidden={hasBudget ? undefined : true}
-              >
-                <div
-                  className={cn(
-                    "h-full rounded-full",
-                    r.status === "superado"
-                      ? "bg-expense"
-                      : r.status === "cerca"
-                        ? "bg-warning"
-                        : "bg-chart-expense"
-                  )}
-                  style={{ width: `${Math.max(fill * 100, r.spent > 0 ? 2 : 0)}%` }}
-                />
-              </div>
+              <BudgetBar
+                fill={fill}
+                status={r.status}
+                spent={r.spent}
+                label={hasBudget ? `Presupuesto de ${r.name}` : undefined}
+              />
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[0.8125rem] text-muted-foreground">
                 <span className="tabular-nums">
                   {hasBudget

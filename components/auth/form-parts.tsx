@@ -1,7 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, Eye, EyeOff, LoaderCircle } from "lucide-react"
+import {
+  CircleAlert,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -156,10 +162,12 @@ export function SubmitButton({
   pending,
   children,
   pendingLabel,
+  className,
 }: {
   pending: boolean
   children: React.ReactNode
   pendingLabel: string
+  className?: string
 }) {
   return (
     <Button
@@ -167,7 +175,10 @@ export function SubmitButton({
       size="lg"
       disabled={pending}
       aria-busy={pending || undefined}
-      className="h-11 w-full rounded-xl text-[0.9375rem] font-semibold hover:bg-gold-deep disabled:opacity-70"
+      className={cn(
+        "h-11 w-full rounded-xl text-[0.9375rem] font-semibold hover:bg-gold-deep disabled:opacity-70",
+        className
+      )}
     >
       {pending ? (
         <>

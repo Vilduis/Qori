@@ -5,10 +5,6 @@ import type { NextRequest } from "next/server"
 import { safeNext } from "@/lib/auth/redirect"
 import { createClient } from "@/lib/supabase/server"
 
-/**
- * Destino de los enlaces de correo de Supabase (recuperar contraseña,
- * invitación). Acepta tanto `token_hash` como `code` (PKCE).
- */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const tokenHash = searchParams.get("token_hash")

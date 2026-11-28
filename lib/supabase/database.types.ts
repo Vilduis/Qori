@@ -1,5 +1,5 @@
 /**
- * Tipos del esquema de Supabase (supabase/migrations/20261125120000_esquema_inicial.sql).
+ * Tipos del esquema de Supabase (scripts/esquema.sql).
  * Escritos a mano con el formato de `supabase gen types typescript`.
  * Cuando tengas la CLI, regénéralos con:
  *   npx supabase gen types typescript --project-id <id> > lib/supabase/database.types.ts
@@ -259,7 +259,12 @@ export type Database = {
           color: string
           archived: boolean
           initial_balance: number
+          /** Saldo hasta hoy (sin programados). */
           balance: number
+          /** Neto de los movimientos programados (fecha futura). */
+          scheduled_net: number
+          /** Saldo cuando ocurran todos los programados. */
+          projected_balance: number
         }
         Relationships: []
       }

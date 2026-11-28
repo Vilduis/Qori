@@ -9,11 +9,6 @@ import {
 import { formatPEN, formatPENRounded } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-/*
- * Vista previa del panel de Qori para la pantalla de acceso.
- * Todos los montos son DATOS DE EJEMPLO (sintéticos), rotulados en pantalla.
- */
-
 const BUDGETED = 3800
 const SPENT = 2515.5
 const LEFT = BUDGETED - SPENT
@@ -44,10 +39,28 @@ const flow = [
 const FLOW_MAX = 5400
 
 const movements = [
-  { what: "Plaza Vea", cat: "Comida", acc: "Yape", day: "24 nov", amount: -86.4 },
-  { what: "Netflix", cat: "Suscripciones", acc: "Visa", day: "23 nov", amount: -44.9 },
+  {
+    what: "Plaza Vea",
+    cat: "Comida",
+    acc: "Yape",
+    day: "24 nov",
+    amount: -86.4,
+  },
+  {
+    what: "Netflix",
+    cat: "Suscripciones",
+    acc: "Visa",
+    day: "23 nov",
+    amount: -44.9,
+  },
   { what: "Sueldo", cat: "Ingreso", acc: "BCP", day: "22 nov", amount: 2600 },
-  { what: "Metropolitano", cat: "Transporte", acc: "Efectivo", day: "22 nov", amount: -12 },
+  {
+    what: "Metropolitano",
+    cat: "Transporte",
+    acc: "Efectivo",
+    day: "22 nov",
+    amount: -12,
+  },
   { what: "Cine Planet", cat: "Ocio", acc: "Visa", day: "21 nov", amount: -58 },
 ] as const
 
@@ -71,7 +84,6 @@ export function DashboardPreview() {
           </span>
         </div>
 
-        {/* Ventana del panel, recortada por los bordes derecho e inferior */}
         <div className="relative mt-14 ml-10 flex min-h-0 flex-1 flex-col xl:ml-14">
           <Toast />
           <div className="flex-1 rounded-tl-[22px] bg-background p-3 text-foreground shadow-float">
@@ -259,10 +271,7 @@ function Accounts() {
             key={name}
             className="flex items-center gap-2.5 py-1.5 text-[0.8125rem]"
           >
-            <Icon
-              className="size-4 text-muted-foreground"
-              strokeWidth={1.75}
-            />
+            <Icon className="size-4 text-muted-foreground" strokeWidth={1.75} />
             <span className="font-medium">{name}</span>
             <span
               className={cn(
@@ -281,7 +290,6 @@ function Accounts() {
 
 function Movements() {
   return (
-    // Se muestran solo filas completas según la altura disponible.
     <Panel className="col-span-2 [@media(max-height:699px)]:hidden">
       <PanelTitle>Últimos movimientos</PanelTitle>
       <table className="mt-2 w-full text-left text-[0.8125rem]">
@@ -298,7 +306,9 @@ function Movements() {
               <td className="py-2.5 font-medium">{m.what}</td>
               <td className="py-2.5 text-muted-foreground">{m.cat}</td>
               <td className="py-2.5 text-muted-foreground">{m.acc}</td>
-              <td className="py-2.5 text-muted-foreground tabular-nums">{m.day}</td>
+              <td className="py-2.5 text-muted-foreground tabular-nums">
+                {m.day}
+              </td>
               <td
                 className={cn(
                   "py-2.5 text-right font-medium tabular-nums",

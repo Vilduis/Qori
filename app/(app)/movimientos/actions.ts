@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { toFieldErrors } from "@/lib/auth/schemas"
 import { transactionSchema, type ActionState } from "@/lib/finance/schemas"
+import { dateWithYear, todayLima } from "@/lib/finance/month"
 import { createClient } from "@/lib/supabase/server"
 
 const idSchema = z.uuid()
@@ -53,14 +54,20 @@ export async function saveTransaction(
     }
     return {
       status: "error",
-      message: "No pudimos guardar el movimiento. Inténtalo de nuevo en un momento.",
+      message:
+        "No pudimos guardar el movimiento. Inténtalo de nuevo en un momento.",
     }
   }
 
   revalidate()
   return {
     status: "success",
-    message: id ? "Movimiento actualizado." : "Movimiento registrado.",
+    message:
+      parsed.data.occurred_on > todayLima()
+        ? `Programado para el ${dateWithYear(parsed.data.occurred_on)}. No afecta tu saldo hasta ese día.`
+        : id
+          ? "Movimiento actualizado."
+          : "Movimiento registrado.",
     at: Date.now(),
   }
 }

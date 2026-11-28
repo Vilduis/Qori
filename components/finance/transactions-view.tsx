@@ -2,23 +2,30 @@
 
 import * as React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ArrowRight, Plus, Search, Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import {
+  ArrowRight,
+  CalendarClock,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react"
 
 import { deleteTransaction } from "@/app/(app)/movimientos/actions"
+import { ConfirmDialog, useRunAction } from "@/components/app/confirm-dialog"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+  createColumns,
+  DataTable,
+  DataTableRow,
+  RowActionsCell,
+  RowMain,
+  type DataTableColumn,
+} from "@/components/app/data-table"
+import { RowActions, type RowAction } from "@/components/app/row-actions"
 import { Button } from "@/components/ui/button"
-import { dayLabel } from "@/lib/finance/month"
+import { dayLabel, shortDate, todayLima } from "@/lib/finance/month"
 import { formatPEN } from "@/lib/format"
+import type { TransactionKind } from "@/lib/supabase/database.types"
 import { cn } from "@/lib/utils"
 
 import { CategoryIcon } from "./category-icon"
@@ -39,8 +46,6 @@ import {
   type EditableTransaction,
   type TransactionOptions,
 } from "./transaction-dialog"
-
-/* ---------------------------------------------------------------- botón -- */
 
 export function NewTransactionButton({
   options,
@@ -78,8 +83,6 @@ export function NewTransactionButton({
   )
 }
 
-/* -------------------------------------------------------------- filtros -- */
-
 const kindFilters = [
   { value: "", label: "Todos" },
   { value: "gasto", label: "Gastos" },
@@ -113,7 +116,6 @@ export function TransactionFilters({
     [params, pathname, router]
   )
 
-  // Búsqueda con pequeña espera mientras se escribe.
   React.useEffect(() => {
     if ((params.get("q") ?? "") === q) return
     const t = setTimeout(() => setParam("q", q.trim()), 350)
@@ -138,7 +140,7 @@ export function TransactionFilters({
             aria-pressed={kind === k.value}
             onClick={() => setParam("tipo", k.value)}
             className={cn(
-              "h-8 shrink-0 rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+              "h-8 shrink-0 rounded-lg px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               kind === k.value
                 ? "bg-card text-foreground shadow-panel"
                 : "text-muted-foreground hover:text-foreground"
@@ -155,7 +157,9 @@ export function TransactionFilters({
           allLabel="Todas las cuentas"
           value={params.get("cuenta") ?? ""}
           onValueChange={(v) => setParam("cuenta", v)}
-          groups={[{ items: accounts.map((a) => ({ value: a.id, label: a.name })) }]}
+          groups={[
+            { items: accounts.map((a) => ({ value: a.id, label: a.name })) },
+          ]}
         />
         <FilterSelect
           label="Categoría"
@@ -199,7 +203,6 @@ export function TransactionFilters({
 
 const ALL = "__todas__"
 
-/** Filtro con el Select de shadcn; "todas" se representa con un valor centinela. */
 function FilterSelect({
   label,
   allLabel,
@@ -223,7 +226,10 @@ function FilterSelect({
     >
       <SelectTrigger
         aria-label={label}
-        className={cn(controlClass, "w-full justify-between px-3 text-sm data-[size=default]:h-10 lg:w-48")}
+        className={cn(
+          controlClass,
+          "w-full justify-between px-3 text-sm data-[size=default]:h-10 lg:w-48"
+        )}
       >
         <SelectValue className="truncate" />
       </SelectTrigger>
@@ -251,7 +257,18 @@ function FilterSelect({
   )
 }
 
-/* ---------------------------------------------------------------- lista -- */
+export function ScheduledBadge({ kind }: { kind: TransactionKind }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-gold-ink dark:text-gold">
+      <CalendarClock className="size-3" strokeWidth={2} aria-hidden="true" />
+      {kind === "income"
+        ? "Por cobrar"
+        : kind === "expense"
+          ? "Por pagar"
+          : "Programada"}
+    </span>
+  )
+}
 
 export type TransactionItem = EditableTransaction & {
   categoryName: string | null
@@ -282,7 +299,11 @@ export function TransactionList({
       {days.map(([day, list]) => {
         const net = list.reduce(
           (s, t) =>
-            t.kind === "income" ? s + t.amount : t.kind === "expense" ? s - t.amount : s,
+            t.kind === "income"
+              ? s + t.amount
+              : t.kind === "expense"
+                ? s - t.amount
+                : s,
           0
         )
         return (
@@ -310,23 +331,23 @@ export function TransactionList({
   )
 }
 
-function TransactionRow({
-  item,
-  options,
-}: {
-  item: TransactionItem
-  options: TransactionOptions
-}) {
-  const [editing, setEditing] = React.useState(false)
-  const [confirm, setConfirm] = React.useState(false)
-  const [pending, startTransition] = React.useTransition()
-
-  const title =
+function transactionTitle(item: TransactionItem) {
+  return (
     item.note ||
     (item.kind === "transfer" ? "Transferencia" : item.categoryName) ||
     "Movimiento"
+  )
+}
 
-  // Si la cuenta del movimiento está archivada, igual debe poder editarse.
+function useTransactionActions(
+  item: TransactionItem,
+  options: TransactionOptions
+) {
+  const [editing, setEditing] = React.useState(false)
+  const [confirm, setConfirm] = React.useState(false)
+  const [pending, run] = useRunAction()
+  const title = transactionTitle(item)
+
   const editOptions = React.useMemo(() => {
     const ids = new Set(options.accounts.map((a) => a.id))
     const extra = [
@@ -342,95 +363,249 @@ function TransactionRow({
       : options
   }, [options, item])
 
-  return (
-    <li className="group flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="-mx-2 flex min-w-0 flex-1 items-center gap-3.5 rounded-xl px-2 py-3 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <CategoryIcon icon={item.categoryIcon} kind={item.kind} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{title}</span>
-          <span className="flex items-center gap-1 truncate text-[0.8125rem] text-muted-foreground">
-            {item.kind === "transfer" ? (
-              <>
-                {item.accountName}
-                <ArrowRight className="size-3 shrink-0" strokeWidth={1.75} />
-                {item.toAccountName}
-              </>
-            ) : (
-              <>
-                {item.note ? `${item.categoryName} · ` : ""}
-                {item.accountName}
-              </>
-            )}
-          </span>
-        </span>
-        <span
-          className={cn(
-            "shrink-0 text-right font-semibold tabular-nums",
-            item.kind === "income" && "text-income",
-            item.kind === "transfer" && "text-muted-foreground"
-          )}
-        >
-          <span className="sr-only">
-            {item.kind === "income"
-              ? "Ingreso de "
-              : item.kind === "expense"
-                ? "Gasto de "
-                : "Transferencia de "}
-          </span>
-          {item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}
-          {formatPEN(item.amount)}
-        </span>
-      </button>
+  const actions: RowAction[] = [
+    { label: "Editar", icon: Pencil, onSelect: () => setEditing(true) },
+    {
+      label: "Eliminar",
+      icon: Trash2,
+      tone: "danger",
+      onSelect: () => setConfirm(true),
+      disabled: pending,
+    },
+  ]
 
-      <button
-        type="button"
-        aria-label={`Eliminar ${title}`}
-        disabled={pending}
-        onClick={() => setConfirm(true)}
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-destructive focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
-      >
-        <Trash2 className="size-4" strokeWidth={1.75} />
-      </button>
-
+  const dialogs = (
+    <>
       <TransactionDialog
         open={editing}
         onOpenChange={setEditing}
         transaction={item}
         options={editOptions}
       />
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title="¿Eliminar este movimiento?"
+        description={`${title} · ${formatPEN(item.amount)}. El saldo de la cuenta se recalculará. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        tone="danger"
+        onConfirm={() => run(() => deleteTransaction(item.id))}
+      />
+    </>
+  )
 
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar este movimiento?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {title} · {formatPEN(item.amount)}. El saldo de la cuenta se
-              recalculará. Esta acción no se puede deshacer.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              className="rounded-xl"
-              onClick={() => {
-                setConfirm(false)
-                startTransition(async () => {
-                  const res = await deleteTransaction(item.id)
-                  if (res.status === "success") toast.success(res.message)
-                  else toast.error(res.message)
-                })
-              }}
-            >
-              Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+  return { title, actions, dialogs }
+}
+
+function Amount({ item }: { item: TransactionItem }) {
+  return (
+    <span
+      className={cn(
+        "font-semibold whitespace-nowrap tabular-nums",
+        item.kind === "income" && "text-income",
+        item.kind === "transfer" && "text-muted-foreground"
+      )}
+    >
+      <span className="sr-only">
+        {item.kind === "income"
+          ? "Ingreso de "
+          : item.kind === "expense"
+            ? "Gasto de "
+            : "Transferencia de "}
+      </span>
+      {item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}
+      {formatPEN(item.amount)}
+    </span>
+  )
+}
+
+function AccountsCell({ item }: { item: TransactionItem }) {
+  return item.kind === "transfer" ? (
+    <>
+      {item.accountName}
+      <ArrowRight
+        className="mx-1 inline size-3 shrink-0 align-[-1px]"
+        strokeWidth={1.75}
+      />
+      {item.toAccountName}
+    </>
+  ) : (
+    <>{item.accountName}</>
+  )
+}
+
+function TransactionRow({
+  item,
+  options,
+}: {
+  item: TransactionItem
+  options: TransactionOptions
+}) {
+  const { title, actions, dialogs } = useTransactionActions(item, options)
+
+  return (
+    <li className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-1 items-center gap-3.5 py-3">
+        <CategoryIcon icon={item.categoryIcon} kind={item.kind} />
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-medium">{title}</span>
+            {item.occurred_on > todayLima() ? (
+              <ScheduledBadge kind={item.kind} />
+            ) : null}
+          </span>
+          <span className="flex items-center gap-1 truncate text-[0.8125rem] text-muted-foreground">
+            {item.kind !== "transfer" && item.note
+              ? `${item.categoryName} · `
+              : ""}
+            <AccountsCell item={item} />
+          </span>
+        </span>
+        <span className="shrink-0 text-right">
+          <Amount item={item} />
+        </span>
+      </div>
+      <RowActions label={title} actions={actions} />
+      {dialogs}
     </li>
+  )
+}
+
+function MovementCell({ item }: { item: TransactionItem }) {
+  const title = transactionTitle(item)
+  return (
+    <RowMain>
+      <CategoryIcon
+        icon={item.categoryIcon}
+        kind={item.kind}
+        className="size-9 rounded-lg max-sm:hidden"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium">{title}</span>
+          {item.occurred_on > todayLima() ? (
+            <span className="flex max-sm:hidden">
+              <ScheduledBadge kind={item.kind} />
+            </span>
+          ) : null}
+        </span>
+        {item.occurred_on > todayLima() ? (
+          <span className="mt-0.5 block sm:hidden">
+            <ScheduledBadge kind={item.kind} />
+          </span>
+        ) : null}
+        <span className="block truncate text-[0.8125rem] text-muted-foreground md:hidden">
+          {shortDate(item.occurred_on)} ·{" "}
+          {item.kind !== "transfer" && item.categoryName
+            ? `${item.categoryName} · `
+            : ""}
+          <AccountsCell item={item} />
+        </span>
+        <span className="hidden items-center gap-1 truncate text-[0.8125rem] text-muted-foreground md:flex lg:hidden">
+          <AccountsCell item={item} />
+        </span>
+      </span>
+    </RowMain>
+  )
+}
+
+const col = createColumns<TransactionItem>()
+
+const transactionColumns: DataTableColumn<TransactionItem>[] = [
+  col.display({
+    id: "fecha",
+    header: "Fecha",
+    cell: ({ row }) => shortDate(row.original.occurred_on),
+    meta: {
+      className:
+        "hidden w-24 text-[0.875rem] text-muted-foreground tabular-nums md:table-cell",
+    },
+  }),
+  col.display({
+    id: "movimiento",
+    header: "Movimiento",
+    cell: ({ row }) => <MovementCell item={row.original} />,
+    meta: {
+      className: "py-2.5 max-sm:w-full max-sm:max-w-0",
+      headerClassName: "py-0",
+    },
+  }),
+  col.display({
+    id: "categoria",
+    header: "Categoría",
+    cell: ({ row }) =>
+      row.original.kind === "transfer"
+        ? "Transferencia"
+        : row.original.categoryName,
+    meta: {
+      className: "hidden max-w-40 truncate text-muted-foreground md:table-cell",
+    },
+  }),
+  col.display({
+    id: "cuenta",
+    header: "Cuenta",
+    cell: ({ row }) => (
+      <span className="flex items-center gap-1 truncate">
+        <AccountsCell item={row.original} />
+      </span>
+    ),
+    meta: {
+      className: "hidden max-w-48 text-muted-foreground lg:table-cell",
+    },
+  }),
+  col.display({
+    id: "importe",
+    header: "Importe",
+    cell: ({ row }) => <Amount item={row.original} />,
+    meta: { className: "text-right" },
+  }),
+  col.display({
+    id: "acciones",
+    header: () => <span className="sr-only">Acciones</span>,
+    cell: () => <RowActionsCell />,
+    meta: { className: "w-10 pr-0 text-right" },
+  }),
+]
+
+function TransactionDataRow({
+  item,
+  options,
+  children,
+}: {
+  item: TransactionItem
+  options: TransactionOptions
+  children: React.ReactNode
+}) {
+  const { title, actions, dialogs } = useTransactionActions(item, options)
+  return (
+    <DataTableRow value={{ label: title, actions }}>
+      {children}
+      {dialogs}
+    </DataTableRow>
+  )
+}
+
+export function TransactionTable({
+  items,
+  options,
+  caption,
+}: {
+  items: TransactionItem[]
+  options: TransactionOptions
+  caption: string
+}) {
+  return (
+    <DataTable
+      columns={transactionColumns}
+      data={items}
+      caption={caption}
+      getRowId={(t) => t.id}
+      itemLabel={{ one: "movimiento", other: "movimientos" }}
+      renderRow={(item, cells) => (
+        <TransactionDataRow item={item} options={options}>
+          {cells}
+        </TransactionDataRow>
+      )}
+    />
   )
 }

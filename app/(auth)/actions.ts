@@ -35,7 +35,11 @@ export async function signIn(
   }
 
   if (!isSupabaseConfigured) {
-    return { status: "error", message: NOT_CONFIGURED_MESSAGE, values: { email } }
+    return {
+      status: "error",
+      message: NOT_CONFIGURED_MESSAGE,
+      values: { email },
+    }
   }
 
   const supabase = await createClient()
@@ -80,7 +84,11 @@ export async function requestPasswordReset(
   }
 
   if (!isSupabaseConfigured) {
-    return { status: "error", message: NOT_CONFIGURED_MESSAGE, values: { email } }
+    return {
+      status: "error",
+      message: NOT_CONFIGURED_MESSAGE,
+      values: { email },
+    }
   }
 
   const supabase = await createClient()
@@ -91,7 +99,6 @@ export async function requestPasswordReset(
     }
   )
 
-  // Solo mostramos error si es de límite de envíos: no revelamos si el correo existe.
   if (
     error &&
     (error.code === "over_email_send_rate_limit" ||

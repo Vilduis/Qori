@@ -30,9 +30,6 @@ function redirectWithCookies(
   return redirect
 }
 
-/**
- * Refresca la sesión de Supabase en cada request y protege las rutas privadas.
- */
 export async function updateSession(request: NextRequest) {
   const { pathname, search } = request.nextUrl
   const isPublic = matchesPath(pathname, PUBLIC_PATHS)
@@ -40,7 +37,9 @@ export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })
 
   if (!isSupabaseConfigured) {
-    return isPublic ? response : redirectWithCookies(request, response, "/login")
+    return isPublic
+      ? response
+      : redirectWithCookies(request, response, "/login")
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
@@ -63,7 +62,6 @@ export async function updateSession(request: NextRequest) {
     },
   })
 
-  // No poner código entre createServerClient y getClaims().
   const { data } = await supabase.auth.getClaims()
   const isSignedIn = Boolean(data?.claims)
 

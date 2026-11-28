@@ -70,8 +70,7 @@ function DialogContent({
               />
             }
           >
-            <XIcon
-            />
+            <XIcon />
             <span className="sr-only">Cerrar</span>
           </DialogPrimitive.Close>
         )}
@@ -121,7 +120,10 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-lg leading-tight font-semibold tracking-[-0.01em]", className)}
+      className={cn(
+        "font-heading text-lg leading-tight font-semibold tracking-[-0.01em]",
+        className
+      )}
       {...props}
     />
   )

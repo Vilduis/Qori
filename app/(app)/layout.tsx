@@ -2,21 +2,20 @@ import { redirect } from "next/navigation"
 import { LogOut } from "lucide-react"
 
 import { signOut } from "@/app/(auth)/actions"
-import { QoriLogo } from "@/components/brand/qori-logo"
+import { QoriLogo, QoriMark } from "@/components/brand/qori-logo"
 import { AppNav } from "@/components/app/app-nav"
+import { WithTooltip } from "@/components/app/icon-action"
 import { Toaster } from "@/components/ui/sonner"
 import { getSessionUser } from "@/lib/auth/session"
 
 export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  // Defensa en profundidad: el proxy ya redirige, pero verificamos aquí también.
   const user = await getSessionUser()
   if (!user) redirect("/login")
 
   return (
     <div className="min-h-svh bg-background lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-3 lg:p-3">
-      {/* Sidebar escritorio */}
       <aside className="sticky top-3 hidden h-[calc(100svh-1.5rem)] flex-col rounded-[28px] bg-sidebar p-5 shadow-panel lg:flex">
         <div className="px-2 pt-2 pb-8">
           <QoriLogo />
@@ -46,19 +45,24 @@ export default async function AppLayout({
         </div>
       </aside>
 
-      {/* Barra superior móvil */}
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b bg-card/95 px-4 py-3 backdrop-blur lg:hidden">
-        <QoriLogo className="text-lg [&_svg]:size-7" />
-        <div className="flex items-center gap-1">
+        <span className="sm:hidden">
+          <QoriMark className="size-7" />
+          <span className="sr-only">Qori</span>
+        </span>
+        <QoriLogo className="hidden text-lg sm:inline-flex [&_svg]:size-7" />
+        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
           <AppNav compact />
           <form action={signOut}>
-            <button
-              type="submit"
-              aria-label="Cerrar sesión"
-              className="grid size-10 place-items-center rounded-xl text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <LogOut className="size-[18px]" strokeWidth={1.75} />
-            </button>
+            <WithTooltip label="Cerrar sesión" side="bottom">
+              <button
+                type="submit"
+                aria-label="Cerrar sesión"
+                className="grid size-9 place-items-center rounded-xl text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:size-10"
+              >
+                <LogOut className="size-[18px]" strokeWidth={1.75} />
+              </button>
+            </WithTooltip>
           </form>
         </div>
       </header>

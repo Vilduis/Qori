@@ -30,7 +30,15 @@ function useFieldIds(name: string, error?: string, hint?: string) {
   }
 }
 
-function Note({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+function Note({
+  id,
+  error,
+  hint,
+}: {
+  id: string
+  error?: string
+  hint?: string
+}) {
   if (error)
     return (
       <p id={`${id}-error`} className="text-[0.8125rem] text-destructive">
@@ -48,13 +56,11 @@ function Note({ id, error, hint }: { id: string; error?: string; hint?: string }
 
 export type Option = { value: string; label: string }
 
-/** Clases compartidas por los desplegables de Qori (Select y Combobox). */
 export const popupClass =
   "w-auto min-w-(--anchor-width) max-w-[min(20rem,var(--available-width))] rounded-xl bg-popover p-1 text-popover-foreground shadow-float ring-1 ring-foreground/5"
 export const itemClass =
   "min-h-9 rounded-lg py-2 pr-8 pl-2.5 text-[0.9375rem] focus:bg-muted data-highlighted:bg-muted [&_svg]:text-gold-deep"
 
-/** Select de shadcn (Base UI) con etiqueta, error y pista. */
 export function SelectField({
   name,
   label,
@@ -93,7 +99,11 @@ export function SelectField({
           aria-labelledby={`${id}-label`}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(controlClass, "w-full justify-between pr-3 data-[size=default]:h-11", className)}
+          className={cn(
+            controlClass,
+            "w-full justify-between pr-3 data-[size=default]:h-11",
+            className
+          )}
         >
           <SelectValue placeholder={placeholder} className="truncate" />
         </SelectTrigger>
@@ -110,7 +120,6 @@ export function SelectField({
   )
 }
 
-/** Combobox de shadcn (Base UI) con búsqueda, para listas largas. */
 export function ComboboxField({
   name,
   label,
@@ -151,7 +160,7 @@ export function ComboboxField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            "h-11 w-full rounded-xl border-input bg-card text-[0.9375rem] shadow-none has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 dark:bg-input/20 [&_input]:px-3.5 [&_input]:text-[0.9375rem]"
+            "h-11 w-full rounded-xl border-input bg-card text-[0.9375rem] shadow-none has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 dark:bg-input/20 [&_input]:px-3.5 [&_input]:text-[0.9375rem]"
           )}
         />
         <ComboboxContent className={popupClass}>
@@ -170,7 +179,10 @@ export function ComboboxField({
   )
 }
 
-type AmountFieldProps = Omit<React.ComponentProps<"input">, "id" | "name" | "size"> & {
+type AmountFieldProps = Omit<
+  React.ComponentProps<"input">,
+  "id" | "name" | "size"
+> & {
   name: string
   label: string
   error?: string
@@ -225,7 +237,6 @@ export function AmountField({
   )
 }
 
-/** Selector segmentado accesible (grupo de radios). */
 export function Segmented<T extends string>({
   name,
   legend,

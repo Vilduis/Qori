@@ -1,40 +1,78 @@
 import {
   ArrowLeftRight,
+  Baby,
+  BookOpen,
   Briefcase,
   Bus,
+  Car,
   Circle,
   CircleEllipsis,
   CirclePlus,
+  Coffee,
+  Dumbbell,
+  Fuel,
+  Gamepad2,
+  Gift,
   GraduationCap,
   HandCoins,
   HeartPulse,
   House,
+  Landmark,
+  PawPrint,
+  PiggyBank,
+  Pill,
+  Plane,
   Plug,
   Popcorn,
+  Receipt,
   Repeat,
+  Shirt,
   ShoppingBag,
+  ShoppingCart,
+  Smartphone,
+  TrendingUp,
   Utensils,
+  Wifi,
   type LucideIcon,
 } from "lucide-react"
 
+import type { CategoryIconName } from "@/lib/finance/labels"
 import type { TransactionKind } from "@/lib/supabase/database.types"
 import { cn } from "@/lib/utils"
 
-// Nombres que guarda la columna categories.icon (ver seed en la migración).
-const icons: Record<string, LucideIcon> = {
+export const categoryIcons: Record<CategoryIconName, LucideIcon> = {
   utensils: Utensils,
+  coffee: Coffee,
+  "shopping-cart": ShoppingCart,
+  "shopping-bag": ShoppingBag,
+  shirt: Shirt,
   bus: Bus,
+  car: Car,
+  fuel: Fuel,
+  plane: Plane,
   house: House,
   plug: Plug,
+  wifi: Wifi,
+  smartphone: Smartphone,
   "heart-pulse": HeartPulse,
+  pill: Pill,
+  dumbbell: Dumbbell,
   "graduation-cap": GraduationCap,
+  "book-open": BookOpen,
   popcorn: Popcorn,
-  "shopping-bag": ShoppingBag,
+  "gamepad-2": Gamepad2,
+  gift: Gift,
+  "paw-print": PawPrint,
+  baby: Baby,
   repeat: Repeat,
-  "circle-ellipsis": CircleEllipsis,
+  receipt: Receipt,
+  landmark: Landmark,
   briefcase: Briefcase,
   "hand-coins": HandCoins,
+  "trending-up": TrendingUp,
+  "piggy-bank": PiggyBank,
   "circle-plus": CirclePlus,
+  "circle-ellipsis": CircleEllipsis,
 }
 
 export function CategoryIcon({
@@ -47,7 +85,9 @@ export function CategoryIcon({
   className?: string
 }) {
   const Icon =
-    kind === "transfer" ? ArrowLeftRight : (icon && icons[icon]) || Circle
+    kind === "transfer"
+      ? ArrowLeftRight
+      : (icon && categoryIcons[icon as CategoryIconName]) || Circle
   return (
     <span
       aria-hidden="true"

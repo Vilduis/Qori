@@ -43,13 +43,20 @@ export const changePasswordSchema = z
     message: "La nueva contraseña debe ser distinta de la actual.",
   })
 
+export const profileSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(1, "Escribe tu nombre.")
+    .max(80, "Usa como máximo 80 caracteres."),
+})
+
 export type FieldErrors = Partial<Record<string, string>>
 
 export type FormState = {
   status: "idle" | "error" | "success"
   message?: string
   fieldErrors?: FieldErrors
-  /** Valores para repoblar el formulario (nunca contraseñas). */
   values?: { email?: string }
 }
 
@@ -64,7 +71,6 @@ export function toFieldErrors(error: z.ZodError): FieldErrors {
   return out
 }
 
-/** Traduce los errores de Supabase Auth a mensajes con salida. */
 export function authErrorMessage(code: string | undefined, fallback: string) {
   switch (code) {
     case "invalid_credentials":

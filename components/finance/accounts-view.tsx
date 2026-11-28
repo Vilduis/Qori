@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import {
   Archive,
   ArchiveRestore,
@@ -10,22 +9,18 @@ import {
   Plus,
   Trash2,
 } from "lucide-react"
-import { toast } from "sonner"
 
+import { deleteAccount, setAccountArchived } from "@/app/(app)/cuentas/actions"
+import { ConfirmDialog, useRunAction } from "@/components/app/confirm-dialog"
 import {
-  deleteAccount,
-  setAccountArchived,
-} from "@/app/(app)/cuentas/actions"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+  createColumns,
+  DataTable,
+  DataTableRow,
+  RowActionsCell,
+  RowMain,
+  type DataTableColumn,
+} from "@/components/app/data-table"
+import type { RowAction } from "@/components/app/row-actions"
 import { Button } from "@/components/ui/button"
 import { accountTypeLabel } from "@/lib/finance/labels"
 import { formatPEN } from "@/lib/format"
@@ -37,6 +32,7 @@ import { AccountIcon } from "./account-icon"
 
 export type AccountItem = EditableAccount & {
   balance: number
+  scheduled: number
   archived: boolean
   type: AccountType
 }
@@ -58,6 +54,86 @@ export function NewAccountButton() {
   )
 }
 
+function Balance({ account }: { account: AccountItem }) {
+  return (
+    <span className="block">
+      <span
+        className={cn(
+          "block font-semibold tabular-nums",
+          account.balance < 0 && "text-expense"
+        )}
+      >
+        {formatPEN(account.balance)}
+      </span>
+      {account.scheduled !== 0 ? (
+        <span className="block text-[0.75rem] text-muted-foreground tabular-nums max-sm:whitespace-normal">
+          {account.scheduled < 0
+            ? `${formatPEN(-account.scheduled)} por pagar`
+            : `${formatPEN(account.scheduled)} por cobrar`}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+function Projected({ account }: { account: AccountItem }) {
+  if (account.scheduled === 0)
+    return <span className="text-muted-foreground">—</span>
+  const projected = account.balance + account.scheduled
+  return (
+    <span className={cn("tabular-nums", projected < 0 && "text-expense")}>
+      {formatPEN(projected)}
+    </span>
+  )
+}
+
+const col = createColumns<AccountItem>()
+
+const accountColumns: DataTableColumn<AccountItem>[] = [
+  col.display({
+    id: "cuenta",
+    header: "Cuenta",
+    cell: ({ row }) => (
+      <RowMain>
+        <AccountIcon type={row.original.type} className="max-sm:hidden" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">
+            {row.original.name}
+          </span>
+          <span className="block truncate text-[0.8125rem] text-muted-foreground md:hidden">
+            {accountTypeLabel(row.original.type)}
+          </span>
+        </span>
+      </RowMain>
+    ),
+    meta: { className: "py-2.5 max-sm:w-full max-sm:max-w-0" },
+  }),
+  col.display({
+    id: "tipo",
+    header: "Tipo",
+    cell: ({ row }) => accountTypeLabel(row.original.type),
+    meta: { className: "hidden w-40 text-muted-foreground md:table-cell" },
+  }),
+  col.display({
+    id: "saldo",
+    header: "Saldo",
+    cell: ({ row }) => <Balance account={row.original} />,
+    meta: { className: "text-right" },
+  }),
+  col.display({
+    id: "proyectado",
+    header: "Tras lo programado",
+    cell: ({ row }) => <Projected account={row.original} />,
+    meta: { className: "hidden w-44 text-right lg:table-cell" },
+  }),
+  col.display({
+    id: "acciones",
+    header: () => <span className="sr-only">Acciones</span>,
+    cell: () => <RowActionsCell />,
+    meta: { className: "w-10 pr-0 text-right" },
+  }),
+]
+
 export function AccountList({
   accounts,
   archived = false,
@@ -66,144 +142,93 @@ export function AccountList({
   archived?: boolean
 }) {
   return (
-    <ul className="divide-y">
-      {accounts.map((a) => (
-        <AccountRow key={a.account_id} account={a} archived={archived} />
-      ))}
-    </ul>
+    <DataTable
+      columns={accountColumns}
+      data={accounts}
+      caption={archived ? "Cuentas archivadas" : "Cuentas"}
+      getRowId={(a) => a.account_id}
+      itemLabel={{ one: "cuenta", other: "cuentas" }}
+      renderRow={(account, cells) => (
+        <AccountRow account={account} archived={archived}>
+          {cells}
+        </AccountRow>
+      )}
+    />
   )
 }
-
-const iconButton =
-  "grid size-9 place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
 
 function AccountRow({
   account,
   archived,
+  children,
 }: {
   account: AccountItem
   archived: boolean
+  children: React.ReactNode
 }) {
   const [editing, setEditing] = React.useState(false)
   const [confirmDelete, setConfirmDelete] = React.useState(false)
-  const [pending, startTransition] = React.useTransition()
+  const [pending, run] = useRunAction()
 
-  function run(fn: () => Promise<{ status: string; message?: string }>) {
-    startTransition(async () => {
-      const res = await fn()
-      if (res.status === "success") toast.success(res.message)
-      else toast.error(res.message)
-    })
-  }
-
-  const negative = account.balance < 0
+  const actions: RowAction[] = [
+    {
+      label: "Ver movimientos",
+      icon: ArrowRight,
+      href: `/movimientos?cuenta=${account.account_id}`,
+      hidden: archived,
+    },
+    {
+      label: "Editar",
+      icon: Pencil,
+      onSelect: () => setEditing(true),
+      hidden: archived,
+    },
+    {
+      label: "Archivar",
+      icon: Archive,
+      onSelect: () => run(() => setAccountArchived(account.account_id, true)),
+      disabled: pending,
+      hidden: archived,
+    },
+    {
+      label: "Restaurar",
+      icon: ArchiveRestore,
+      onSelect: () => run(() => setAccountArchived(account.account_id, false)),
+      disabled: pending,
+      hidden: !archived,
+    },
+    {
+      label: "Eliminar",
+      icon: Trash2,
+      tone: "danger",
+      onSelect: () => setConfirmDelete(true),
+      disabled: pending,
+    },
+  ]
 
   return (
-    <li
-      className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
-        archived && "opacity-70"
-      )}
+    <DataTableRow
+      value={{
+        label: account.name,
+        actions,
+      }}
+      className={cn(archived && "opacity-70")}
     >
-      <AccountIcon type={account.type} />
-
-      <div className="min-w-0">
-        <p className="truncate font-medium">{account.name}</p>
-        <p className="text-[0.8125rem] text-muted-foreground">
-          {accountTypeLabel(account.type)}
-        </p>
-      </div>
-
-      <p
-        className={cn(
-          "text-right text-[1.125rem] font-semibold tracking-[-0.01em] tabular-nums",
-          negative && "text-expense"
-        )}
-      >
-        {formatPEN(account.balance)}
-      </p>
-
-      <div className="col-span-3 -mr-1.5 flex items-center justify-end gap-0.5 sm:col-span-1">
-        {!archived ? (
-          <>
-            <Link
-              href={`/movimientos?cuenta=${account.account_id}`}
-              className="mr-1 inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              Movimientos
-              <ArrowRight className="size-3.5" strokeWidth={1.75} />
-            </Link>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label={`Editar ${account.name}`}
-              onClick={() => setEditing(true)}
-            >
-              <Pencil className="size-4" strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label={`Archivar ${account.name}`}
-              disabled={pending}
-              onClick={() =>
-                run(() => setAccountArchived(account.account_id, true))
-              }
-            >
-              <Archive className="size-4" strokeWidth={1.75} />
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className={cn(iconButton, "w-auto gap-1.5 px-2.5 text-[0.8125rem] font-medium")}
-            disabled={pending}
-            onClick={() =>
-              run(() => setAccountArchived(account.account_id, false))
-            }
-          >
-            <ArchiveRestore className="size-4" strokeWidth={1.75} />
-            Restaurar
-          </button>
-        )}
-        <button
-          type="button"
-          className={cn(iconButton, "hover:text-destructive")}
-          aria-label={`Eliminar ${account.name}`}
-          disabled={pending}
-          onClick={() => setConfirmDelete(true)}
-        >
-          <Trash2 className="size-4" strokeWidth={1.75} />
-        </button>
-      </div>
-
-      <AccountDialog open={editing} onOpenChange={setEditing} account={account} />
-
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar “{account.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Solo se puede eliminar una cuenta sin movimientos. Si tiene
-              historial, archívala: deja de aparecer pero tus registros se
-              conservan.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              className="rounded-xl"
-              onClick={() => {
-                setConfirmDelete(false)
-                run(() => deleteAccount(account.account_id))
-              }}
-            >
-              Eliminar cuenta
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </li>
+      {children}
+      <AccountDialog
+        open={editing}
+        onOpenChange={setEditing}
+        account={account}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={`¿Eliminar “${account.name}”?`}
+        description="Solo se puede eliminar una cuenta sin movimientos. Si tiene historial, archívala: deja de aparecer pero tus registros se conservan."
+        confirmLabel="Eliminar cuenta"
+        tone="danger"
+        onConfirm={() => run(() => deleteAccount(account.account_id))}
+      />
+    </DataTableRow>
   )
 }

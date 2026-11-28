@@ -1,16 +1,22 @@
 import type { Metadata } from "next"
 
-import { CHART_MONTHS, DashboardView } from "@/components/dashboard/dashboard-view"
+import {
+  CHART_MONTHS,
+  DashboardView,
+} from "@/components/dashboard/dashboard-view"
 import { getSessionUser } from "@/lib/auth/session"
 import {
   getAccounts,
   getBudgetStatus,
   getCashflow,
   getCategories,
+  getRecurring,
+  getScheduled,
   getTransactions,
   processRecurring,
 } from "@/lib/data/finance"
-import { parseMonth } from "@/lib/finance/month"
+import { currentMonth, parseMonth, todayLima } from "@/lib/finance/month"
+import { buildUpcoming } from "@/lib/finance/upcoming"
 
 export const metadata: Metadata = { title: "Panel" }
 
@@ -24,14 +30,29 @@ export default async function DashboardPage({
 
   await processRecurring()
 
-  const [accounts, categories, transactions, cashflow, budgets] =
-    await Promise.all([
-      getAccounts(),
-      getCategories(),
-      getTransactions({ month }),
-      getCashflow(month, CHART_MONTHS),
-      getBudgetStatus(month),
-    ])
+  const today = todayLima()
+  const isCurrent = month === currentMonth()
+  const [
+    accounts,
+    categories,
+    transactions,
+    cashflow,
+    budgets,
+    scheduled,
+    recurring,
+  ] = await Promise.all([
+    getAccounts(),
+    getCategories(),
+    getTransactions({ month, until: today }),
+    getCashflow(month, CHART_MONTHS),
+    getBudgetStatus(month),
+    isCurrent ? getScheduled() : Promise.resolve([]),
+    isCurrent ? getRecurring() : Promise.resolve([]),
+  ])
+
+  const upcoming = isCurrent
+    ? buildUpcoming({ today, scheduled, recurring, accounts, categories })
+    : null
 
   return (
     <DashboardView
@@ -43,6 +64,7 @@ export default async function DashboardPage({
       transactions={transactions}
       cashflow={cashflow}
       budgets={budgets}
+      upcoming={upcoming}
     />
   )
 }

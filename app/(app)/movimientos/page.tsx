@@ -6,16 +6,22 @@ import { PageHeader, Panel } from "@/components/app/page-header"
 import {
   NewTransactionButton,
   TransactionFilters,
-  TransactionList,
+  TransactionTable,
 } from "@/components/finance/transactions-view"
 import {
   getAccounts,
   getCategories,
+  getScheduled,
   getTransactions,
   processRecurring,
 } from "@/lib/data/finance"
 import { toTransactionItems, transactionOptions } from "@/lib/finance/items"
-import { currentMonth, monthLabel, parseMonth } from "@/lib/finance/month"
+import {
+  currentMonth,
+  monthLabel,
+  parseMonth,
+  todayLima,
+} from "@/lib/finance/month"
 import { formatPEN } from "@/lib/format"
 import type { TransactionKind } from "@/lib/supabase/database.types"
 import { cn } from "@/lib/utils"
@@ -54,14 +60,26 @@ export default async function TransactionsPage({
 
   await processRecurring()
 
-  const [accounts, categories, transactions] = await Promise.all([
+  const isCurrent = month === currentMonth()
+  const today = todayLima()
+  const [accounts, categories, transactions, scheduled] = await Promise.all([
     getAccounts(),
     getCategories(),
-    getTransactions({ month, kind, accountId, categoryId, q }),
+    getTransactions({ month, kind, accountId, categoryId, q, until: today }),
+    isCurrent
+      ? getScheduled({ kind, accountId, categoryId, q })
+      : Promise.resolve([]),
   ])
 
   const options = transactionOptions(accounts, categories)
   const items = toTransactionItems(transactions, accounts, categories)
+  const upcoming = toTransactionItems(scheduled, accounts, categories)
+  const toPay = upcoming
+    .filter((t) => t.kind === "expense")
+    .reduce((s, t) => s + t.amount, 0)
+  const toCollect = upcoming
+    .filter((t) => t.kind === "income")
+    .reduce((s, t) => s + t.amount, 0)
 
   const income = items
     .filter((t) => t.kind === "income")
@@ -72,7 +90,6 @@ export default async function TransactionsPage({
   const net = income - expense
 
   const filtered = Boolean(kind || accountId || categoryId || q)
-  const isCurrent = month === currentMonth()
 
   function monthHref(m: string) {
     const p = new URLSearchParams()
@@ -135,6 +152,32 @@ export default async function TransactionsPage({
         ) : null}
       </Panel>
 
+      {upcoming.length ? (
+        <Panel aria-labelledby="proximos">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 id="proximos" className="text-base font-semibold">
+              Próximos
+            </h2>
+            <p className="text-[0.8125rem] text-muted-foreground tabular-nums">
+              {toPay > 0 ? `${formatPEN(toPay)} por pagar` : ""}
+              {toPay > 0 && toCollect > 0 ? " · " : ""}
+              {toCollect > 0 ? `${formatPEN(toCollect)} por cobrar` : ""}
+            </p>
+          </div>
+          <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
+            Movimientos con fecha futura. No afectan tu saldo ni tus
+            presupuestos hasta que llegue su día.
+          </p>
+          <div className="mt-4">
+            <TransactionTable
+              items={upcoming}
+              options={options}
+              caption="Movimientos programados"
+            />
+          </div>
+        </Panel>
+      ) : null}
+
       <Panel aria-label="Lista de movimientos">
         <TransactionFilters
           accounts={accounts
@@ -149,7 +192,11 @@ export default async function TransactionsPage({
 
         <div className="mt-6">
           {items.length ? (
-            <TransactionList items={items} options={options} />
+            <TransactionTable
+              items={items}
+              options={options}
+              caption={`Movimientos de ${monthLabel(month)}`}
+            />
           ) : (
             <div className="grid justify-items-start gap-4 py-10">
               <div>
@@ -166,7 +213,9 @@ export default async function TransactionsPage({
               </div>
               {filtered ? (
                 <Link
-                  href={isCurrent ? "/movimientos" : `/movimientos?mes=${month}`}
+                  href={
+                    isCurrent ? "/movimientos" : `/movimientos?mes=${month}`
+                  }
                   className="rounded-lg text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   Quitar filtros

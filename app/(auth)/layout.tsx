@@ -7,9 +7,7 @@ export default function AuthLayout({
   return (
     <div className="min-h-svh bg-background p-0 lg:p-3">
       <div className="grid min-h-svh lg:min-h-[calc(100svh-1.5rem)] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-3">
-        {/* Columna del formulario */}
         <div className="flex min-h-svh flex-col bg-card lg:min-h-0 lg:rounded-[28px] lg:shadow-panel">
-          {/* Banda de marca en móvil */}
           <header className="bg-gold px-5 pt-6 pb-10 text-gold-ink lg:hidden">
             <QoriLogo tone="ink" />
           </header>
@@ -26,7 +24,6 @@ export default function AuthLayout({
           </footer>
         </div>
 
-        {/* Columna visual */}
         <div className="sticky top-3 hidden h-[calc(100svh-1.5rem)] lg:block">
           <DashboardPreview />
         </div>

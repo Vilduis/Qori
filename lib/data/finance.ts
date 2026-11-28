@@ -2,7 +2,7 @@ import "server-only"
 
 import { cache } from "react"
 
-import { monthRange, shiftMonth } from "@/lib/finance/month"
+import { monthRange, shiftMonth, todayLima } from "@/lib/finance/month"
 import type {
   BudgetStatus,
   Tables,
@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/server"
 export type AccountWithBalance = Views<"account_balances">
 export type Category = Tables<"categories">
 export type Transaction = Tables<"transactions">
+export type Recurring = Tables<"recurring_transactions">
 
 export class DataError extends Error {}
 
@@ -22,7 +23,6 @@ function fail(what: string, message: string): never {
   throw new DataError(`No pudimos cargar ${what}.`)
 }
 
-/** Cuentas con su saldo actual, activas primero. */
 export const getAccounts = cache(async (): Promise<AccountWithBalance[]> => {
   const supabase = await createClient()
   const { data, error } = await supabase
@@ -39,7 +39,7 @@ export const getCategories = cache(async (): Promise<Category[]> => {
   const { data, error } = await supabase
     .from("categories")
     .select("*")
-    .eq("archived", false)
+    .order("archived")
     .order("kind")
     .order("name")
   if (error) fail("tus categorías", error.message)
@@ -52,60 +52,84 @@ export type TransactionFilters = {
   accountId?: string
   categoryId?: string
   q?: string
+  until?: string
+}
+
+function filteredTransactions(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  f: Omit<TransactionFilters, "month" | "until">
+) {
+  let query = supabase.from("transactions").select("*")
+  if (f.kind) query = query.eq("kind", f.kind)
+  if (f.accountId) {
+    query = query.or(
+      `account_id.eq.${f.accountId},transfer_account_id.eq.${f.accountId}`
+    )
+  }
+  if (f.categoryId) query = query.eq("category_id", f.categoryId)
+  if (f.q) {
+    const term = f.q.replace(/[%_\\]/g, "\\$&").replace(/[,()]/g, " ")
+    query = query.ilike("note", `%${term}%`)
+  }
+  return query
 }
 
 export async function getTransactions(
   filters: TransactionFilters
 ): Promise<Transaction[]> {
-  const supabase = await createClient()
   const { from, to } = monthRange(filters.month)
-
-  let query = supabase
-    .from("transactions")
-    .select("*")
+  const supabase = await createClient()
+  let query = filteredTransactions(supabase, filters)
     .gte("occurred_on", from)
     .lt("occurred_on", to)
+  if (filters.until) query = query.lte("occurred_on", filters.until)
+
+  const { data, error } = await query
     .order("occurred_on", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(1000)
-
-  if (filters.kind) query = query.eq("kind", filters.kind)
-  if (filters.accountId) {
-    query = query.or(
-      `account_id.eq.${filters.accountId},transfer_account_id.eq.${filters.accountId}`
-    )
-  }
-  if (filters.categoryId) query = query.eq("category_id", filters.categoryId)
-  if (filters.q) {
-    // Escapa los comodines de LIKE y las comas/paréntesis de PostgREST.
-    const term = filters.q.replace(/[%_\\]/g, "\\$&").replace(/[,()]/g, " ")
-    query = query.ilike("note", `%${term}%`)
-  }
-
-  const { data, error } = await query
   if (error) fail("tus movimientos", error.message)
   return data
 }
 
-/** Registra los gastos recurrentes que ya vencieron. Silencioso si falla. */
+export async function getScheduled(
+  filters: Omit<TransactionFilters, "month" | "until"> = {}
+): Promise<Transaction[]> {
+  const supabase = await createClient()
+  const { data, error } = await filteredTransactions(supabase, filters)
+    .gt("occurred_on", todayLima())
+    .order("occurred_on")
+    .order("created_at")
+    .limit(200)
+  if (error) fail("tus movimientos programados", error.message)
+  return data
+}
+
 export async function processRecurring() {
   const supabase = await createClient()
   const { error } = await supabase.rpc("process_my_recurring")
   if (error) console.error("[qori] process_my_recurring:", error.message)
 }
 
+export async function getRecurring(): Promise<Recurring[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("recurring_transactions")
+    .select("*")
+    .order("active", { ascending: false })
+    .order("day_of_month")
+    .order("created_at")
+  if (error) fail("tus recurrentes", error.message)
+  return data
+}
+
 export type CashflowMonth = {
-  /** "YYYY-MM" */
   month: string
   income: number
   expense: number
   savings: number
 }
 
-/**
- * Ingresos, gastos y ahorro de `count` meses que terminan en `month`
- * (incluido). Los meses sin movimientos vienen en cero.
- */
 export async function getCashflow(
   month: string,
   count: number
@@ -143,7 +167,6 @@ export type BudgetRow = {
   status: BudgetStatus
 }
 
-/** Gasto y presupuesto por categoría de gasto en el mes. */
 export async function getBudgetStatus(month: string): Promise<BudgetRow[]> {
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("budget_status", {

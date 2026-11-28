@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils"
 
-/** Isotipo de Qori: una moneda con la cola de la Q. */
 export function QoriMark({
   className,
   tone = "gold",
@@ -17,7 +16,14 @@ export function QoriMark({
       className={cn("size-8 shrink-0", className)}
     >
       <rect width="32" height="32" rx="9" fill={field} />
-      <circle cx="16" cy="14.5" r="7.5" fill="none" stroke={ink} strokeWidth="3" />
+      <circle
+        cx="16"
+        cy="14.5"
+        r="7.5"
+        fill="none"
+        stroke={ink}
+        strokeWidth="3"
+      />
       <path
         d="M16.5 18.5 23.5 24"
         stroke={ink}

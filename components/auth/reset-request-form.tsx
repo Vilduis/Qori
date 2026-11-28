@@ -21,7 +21,10 @@ export function ResetRequestForm() {
         <FormAlert tone="success">
           <p className="font-medium">Revisa tu correo</p>
           <p className="mt-1 text-muted-foreground">
-            Si <span className="font-medium text-foreground">{state.values?.email}</span>{" "}
+            Si{" "}
+            <span className="font-medium text-foreground">
+              {state.values?.email}
+            </span>{" "}
             tiene una cuenta en Qori, te llegará un enlace para crear una
             contraseña nueva. Puede tardar un par de minutos; mira también en
             spam.
@@ -36,7 +39,9 @@ export function ResetRequestForm() {
 
   return (
     <form action={action} noValidate className="grid gap-5">
-      {state.message ? <FormAlert tone="error">{state.message}</FormAlert> : null}
+      {state.message ? (
+        <FormAlert tone="error">{state.message}</FormAlert>
+      ) : null}
 
       <Field
         name="email"

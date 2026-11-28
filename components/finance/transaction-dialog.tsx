@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { CalendarClock } from "lucide-react"
 import { toast } from "sonner"
 
 import { saveTransaction } from "@/app/(app)/movimientos/actions"
@@ -15,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { TRANSACTION_KINDS } from "@/lib/finance/labels"
-import { todayLima } from "@/lib/finance/month"
+import { dateWithYear, todayLima } from "@/lib/finance/month"
 import { idleState } from "@/lib/finance/schemas"
 import type {
   AccountType,
@@ -23,6 +24,7 @@ import type {
   TransactionKind,
 } from "@/lib/supabase/database.types"
 
+import { DateField } from "./date-field"
 import { AmountField, ComboboxField, Segmented, SelectField } from "./fields"
 import { useFormAction, useOnSuccess } from "./use-form-action"
 
@@ -72,7 +74,10 @@ export function TransactionDialog({
         {options.accounts.length === 0 ? (
           <p className="text-[0.9375rem] text-muted-foreground">
             Primero crea una cuenta en{" "}
-            <Link href="/cuentas" className="font-medium text-foreground underline">
+            <Link
+              href="/cuentas"
+              className="font-medium text-foreground underline"
+            >
               Cuentas
             </Link>{" "}
             para poder registrar movimientos.
@@ -106,6 +111,10 @@ function TransactionForm({
   const formRef = React.useRef<HTMLFormElement>(null)
   const keepOpen = React.useRef(false)
 
+  const [date, setDate] = React.useState(
+    transaction?.occurred_on ?? todayLima()
+  )
+  const scheduled = /^\d{4}-\d{2}-\d{2}$/.test(date) && date > todayLima()
   const [kind, setKind] = React.useState<TransactionKind>(
     transaction?.kind ?? "expense"
   )
@@ -134,8 +143,9 @@ function TransactionForm({
 
   function changeKind(next: TransactionKind) {
     setKind(next)
-    // Una categoría de gasto no sirve para un ingreso.
-    if (!options.categories.some((c) => c.id === categoryId && c.kind === next)) {
+    if (
+      !options.categories.some((c) => c.id === categoryId && c.kind === next)
+    ) {
       setCategoryId("")
     }
   }
@@ -154,7 +164,9 @@ function TransactionForm({
 
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate className="grid gap-5">
-      {transaction ? <input type="hidden" name="id" value={transaction.id} /> : null}
+      {transaction ? (
+        <input type="hidden" name="id" value={transaction.id} />
+      ) : null}
       {state.message && state.status === "error" ? (
         <FormAlert tone="error">{state.message}</FormAlert>
       ) : null}
@@ -224,13 +236,12 @@ function TransactionForm({
       )}
 
       <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]">
-        <Field
+        <DateField
           name="occurred_on"
           label="Fecha"
-          type="date"
-          defaultValue={transaction?.occurred_on ?? todayLima()}
+          value={date}
+          onChange={setDate}
           error={errors.occurred_on}
-          required
         />
         <Field
           name="note"
@@ -249,7 +260,24 @@ function TransactionForm({
         />
       </div>
 
-      {/* El botón principal va primero en el DOM: Enter envía con él. */}
+      {scheduled ? (
+        <p
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl bg-gold-soft px-3.5 py-3 text-[0.875rem] text-gold-ink dark:text-gold"
+        >
+          <CalendarClock
+            className="mt-0.5 size-4 shrink-0"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span>
+            Se guardará como{" "}
+            <strong className="font-semibold">programado</strong>: no afecta tu
+            saldo ni tus presupuestos hasta el {dateWithYear(date)}.
+          </span>
+        </p>
+      ) : null}
+
       <div className="grid gap-2 pt-1 sm:grid-cols-2">
         <div
           className={transaction ? "sm:col-start-2" : "sm:order-2"}

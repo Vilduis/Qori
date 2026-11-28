@@ -80,7 +80,9 @@ function CashflowTooltip({ active, payload }: TooltipProps) {
               />
               {s.label}
             </dt>
-            <dd className="font-medium tabular-nums">{formatPEN(point[s.key])}</dd>
+            <dd className="font-medium tabular-nums">
+              {formatPEN(point[s.key])}
+            </dd>
           </div>
         ))}
         <div className="mt-1 flex items-center justify-between gap-4 border-t pt-1.5">
@@ -99,7 +101,6 @@ function CashflowTooltip({ active, payload }: TooltipProps) {
   )
 }
 
-/** Ingresos frente a gastos de los últimos meses, con el mes elegido resaltado. */
 export function CashflowChart({
   data,
   selected,
@@ -109,6 +110,7 @@ export function CashflowChart({
 }) {
   const reduced = useReducedMotion()
   const max = Math.max(0, ...data.flatMap((d) => [d.income, d.expense]))
+  const empty = max === 0
   const tick = (v: number) =>
     max >= 10_000 ? compact.format(v) : full.format(v)
 
@@ -127,62 +129,75 @@ export function CashflowChart({
         ))}
       </ul>
 
-      <div className="mt-4 h-64 lg:h-72" aria-hidden="true">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={data}
-            barGap={2}
-            barCategoryGap="24%"
-            margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
-            accessibilityLayer={false}
-          >
-            <CartesianGrid
-              vertical={false}
-              stroke="var(--color-border)"
-              strokeWidth={1}
-            />
-            <XAxis
-              dataKey="month"
-              tickFormatter={monthShort}
-              tickLine={false}
-              axisLine={false}
-              tickMargin={10}
-              tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
-            />
-            <YAxis
-              tickFormatter={tick}
-              tickLine={false}
-              axisLine={false}
-              width={44}
-              allowDecimals={false}
-              tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
-            />
-            <Tooltip
-              content={<CashflowTooltip />}
-              cursor={{ fill: "var(--color-muted)", opacity: 0.7 }}
-              isAnimationActive={false}
-            />
-            {SERIES.map((s) => (
-              <Bar
-                key={s.key}
-                dataKey={s.key}
-                name={s.label}
-                fill={s.color}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={20}
-                isAnimationActive={!reduced}
-                animationDuration={500}
-              >
-                {data.map((d) => (
-                  <Cell
-                    key={d.month}
-                    fillOpacity={d.month === selected ? 1 : 0.45}
-                  />
-                ))}
-              </Bar>
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
+      <div className="relative mt-4 h-64 lg:h-72">
+        {empty ? (
+          <div className="absolute inset-x-0 top-[38%] z-10 flex -translate-y-1/2 justify-center px-6 pl-14">
+            <p className="max-w-[30ch] rounded-xl bg-card/90 px-4 py-2.5 text-center text-[0.875rem] text-muted-foreground shadow-panel backdrop-blur-sm">
+              Aún no hay ingresos ni gastos. Registra el primero y aquí verás tu
+              flujo de caja.
+            </p>
+          </div>
+        ) : null}
+        <div className="h-full" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={data}
+              barGap={2}
+              barCategoryGap="24%"
+              margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+              accessibilityLayer={false}
+            >
+              <CartesianGrid
+                vertical={false}
+                stroke="var(--color-border)"
+                strokeWidth={1}
+              />
+              <XAxis
+                dataKey="month"
+                tickFormatter={monthShort}
+                tickLine={false}
+                axisLine={false}
+                tickMargin={10}
+                tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
+              />
+              <YAxis
+                tickFormatter={tick}
+                tickLine={false}
+                axisLine={false}
+                width={44}
+                allowDecimals={false}
+                domain={empty ? [0, 1000] : [0, "auto"]}
+                ticks={empty ? [0, 250, 500, 750, 1000] : undefined}
+                tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }}
+              />
+              <Tooltip
+                active={empty ? false : undefined}
+                content={<CashflowTooltip />}
+                cursor={{ fill: "var(--color-muted)", opacity: 0.7 }}
+                isAnimationActive={false}
+              />
+              {SERIES.map((s) => (
+                <Bar
+                  key={s.key}
+                  dataKey={s.key}
+                  name={s.label}
+                  fill={s.color}
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={20}
+                  isAnimationActive={!reduced}
+                  animationDuration={500}
+                >
+                  {data.map((d) => (
+                    <Cell
+                      key={d.month}
+                      fillOpacity={d.month === selected ? 1 : 0.45}
+                    />
+                  ))}
+                </Bar>
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       <details className="group mt-4">
@@ -196,10 +211,18 @@ export function CashflowChart({
             </caption>
             <thead>
               <tr className="border-b text-left text-[0.8125rem] text-muted-foreground">
-                <th scope="col" className="py-2 font-medium">Mes</th>
-                <th scope="col" className="py-2 text-right font-medium">Ingresos</th>
-                <th scope="col" className="py-2 text-right font-medium">Gastos</th>
-                <th scope="col" className="py-2 text-right font-medium">Ahorro</th>
+                <th scope="col" className="py-2 font-medium">
+                  Mes
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  Ingresos
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  Gastos
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  Ahorro
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -208,7 +231,10 @@ export function CashflowChart({
                   key={d.month}
                   className={cn(d.month === selected && "font-semibold")}
                 >
-                  <th scope="row" className="py-2 text-left font-[inherit] first-letter:uppercase">
+                  <th
+                    scope="row"
+                    className="py-2 text-left font-[inherit] first-letter:uppercase"
+                  >
                     {monthLabel(d.month)}
                   </th>
                   <td className="py-2 text-right">{formatPEN(d.income)}</td>
